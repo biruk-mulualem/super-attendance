@@ -89,3 +89,39 @@ export async function uploadEmployeePhoto(id, photoUri) {
     return { ok: false, error: e?.response?.data?.message || e.message };
   }
 }
+
+// ============================================================================
+// PENDING SIGN-UP REQUESTS (admin)
+// ============================================================================
+
+export async function getPendingSignups() {
+  try {
+    const res = await api.get('/employees/pending-requests');
+    return { ok: true, data: res.data.data };
+  } catch (e) {
+    return { ok: false, error: e?.response?.data?.message || e.message };
+  }
+}
+
+export async function approveSignup(id, userId) {
+  try {
+    const res = await api.post(
+      `/employees/pending-requests/${id}/approve`,
+      userId ? { userId } : {}
+    );
+    return { ok: true, data: res.data.data, message: res.data.message };
+  } catch (e) {
+    return { ok: false, error: e?.response?.data?.message || e.message };
+  }
+}
+
+export async function rejectSignup(id, note) {
+  try {
+    const res = await api.post(`/employees/pending-requests/${id}/reject`, {
+      note,
+    });
+    return { ok: true, message: res.data.message };
+  } catch (e) {
+    return { ok: false, error: e?.response?.data?.message || e.message };
+  }
+}

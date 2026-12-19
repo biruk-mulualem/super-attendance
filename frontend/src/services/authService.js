@@ -49,3 +49,32 @@ export async function restoreSession() {
   }
   return me();
 }
+
+// ============================================================================
+// SIGN-UP REQUEST (public) — employee submits name + phone + optional photo.
+// Creates a pending SignupRequest that an admin must approve.
+// ============================================================================
+export async function submitSignupRequest({ name, phone, photoUri }) {
+  try {
+    const form = new FormData();
+    form.append('name', name);
+    form.append('phone', phone);
+
+    if (photoUri) {
+      const filename = photoUri.split('/').pop() || `signup-${Date.now()}.jpg`;
+      const m = /\.(\w+)$/.exec(filename);
+      const type = m ? `image/${m[1]}` : 'image/jpeg';
+      form.append('profilePicture', { uri: photoUri, name: filename, type });
+    }
+
+    console.log('PHOTO URI:', photoUri);
+
+    const res = await api.post('/auth/signup-request', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+
+    return { ok: true, data: res.data.data, message: res.data.message };
+  } catch (e) {
+    return { ok: false, error: e?.response?.data?.message || e.message };
+  }
+}

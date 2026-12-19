@@ -18,9 +18,12 @@ import { Ionicons } from '@expo/vector-icons';
 import type { LoggedInUser } from '../dashboard/DashboardPage';
 import { login } from '../../services/authService';
 
-type Props = { onLogin: (user: LoggedInUser) => void };
+type Props = {
+  onLogin: (user: LoggedInUser) => void;
+  onSignUp?: () => void;
+};
 
-export default function LoginPage({ onLogin }: Props) {
+export default function LoginPage({ onLogin, onSignUp }: Props) {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -54,8 +57,6 @@ export default function LoginPage({ onLogin }: Props) {
       resizeMode="cover"
     >
       <StatusBar barStyle="light-content" />
-
-      {/* Soft tint over the photo so text and the card read clearly */}
       <View style={styles.tint} />
 
       <KeyboardAvoidingView
@@ -64,16 +65,13 @@ export default function LoginPage({ onLogin }: Props) {
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={styles.content}>
-            {/* Brand block above the card */}
             <View style={styles.brand}>
-              <View style={styles.brandMark}>
-                <Ionicons name="shield-checkmark" size={30} color="#fff" />
-              </View>
               <Text style={styles.brandTitle}>Super Attendance</Text>
-              <Text style={styles.brandSub}>Super Double "T" General Trading PLC</Text>
+              <Text style={styles.brandSub}>
+                Super Double "T" General Trading PLC
+              </Text>
             </View>
 
-            {/* Login card */}
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Welcome back</Text>
               <Text style={styles.cardSub}>Sign in to continue</Text>
@@ -166,13 +164,23 @@ export default function LoginPage({ onLogin }: Props) {
                 <View style={styles.divider} />
               </View>
 
-              <Text style={styles.helpText}>
-                Contact your administrator if you don't have an account or
-                forgot your password.
-              </Text>
+              <TouchableOpacity
+                style={styles.signupLink}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  onSignUp?.();
+                }}
+              >
+                <Text style={styles.signupLinkText}>
+                  Don't have an account?{' '}
+                  <Text style={styles.signupLinkBold}>Sign Up</Text>
+                </Text>
+              </TouchableOpacity>
             </View>
 
-            <Text style={styles.footer}>© {new Date().getFullYear()} Super Double "T"</Text>
+            <Text style={styles.footer}>
+              © {new Date().getFullYear()} Super Double "T"
+            </Text>
           </View>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
@@ -184,7 +192,11 @@ const styles = StyleSheet.create({
   bg: { flex: 1, width: '100%', height: '100%' },
   flex: { flex: 1 },
   tint: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: 'rgba(12, 22, 42, 0.42)',
   },
   content: {
@@ -194,36 +206,10 @@ const styles = StyleSheet.create({
     paddingVertical: 28,
   },
 
-  // Brand block
-  brand: {
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  brandMark: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(37, 99, 235, 0.92)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.55)',
-  },
-  brandTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#ffffff',
-    letterSpacing: 0.3,
-  },
-  brandSub: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.78)',
-    marginTop: 3,
-    fontWeight: '600',
-  },
+  brand: { alignItems: 'center', marginBottom: 20 },
+  brandTitle: { fontSize: 24, fontWeight: '800', color: '#ffffff', letterSpacing: 0.3 },
+  brandSub: { fontSize: 12, color: 'rgba(255,255,255,0.78)', marginTop: 3, fontWeight: '600' },
 
-  // Card
   card: {
     backgroundColor: 'rgba(255, 255, 255, 0.96)',
     borderRadius: 22,
@@ -235,19 +221,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 10 },
     elevation: 10,
   },
-  cardTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  cardSub: {
-    fontSize: 13,
-    color: '#6b7280',
-    marginTop: 2,
-    marginBottom: 14,
-  },
+  cardTitle: { fontSize: 20, fontWeight: '800', color: '#111827' },
+  cardSub: { fontSize: 13, color: '#6b7280', marginTop: 2, marginBottom: 14 },
 
-  // Fields
   label: {
     fontSize: 12,
     fontWeight: '700',
@@ -266,19 +242,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     minHeight: 48,
   },
-  inputWrapFocused: {
-    borderColor: '#2563eb',
-    backgroundColor: '#ffffff',
-  },
+  inputWrapFocused: { borderColor: '#2563eb', backgroundColor: '#ffffff' },
   inputIcon: { marginRight: 8 },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: '#111827',
-    paddingVertical: 10,
-  },
+  input: { flex: 1, fontSize: 15, color: '#111827', paddingVertical: 10 },
 
-  // Button
   button: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -295,14 +262,8 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   buttonDisabled: { opacity: 0.7 },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
+  buttonText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
 
-  // Divider / help
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -317,15 +278,11 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textTransform: 'uppercase',
   },
-  helpText: {
-    marginTop: 12,
-    fontSize: 12,
-    color: '#6b7280',
-    textAlign: 'center',
-    lineHeight: 17,
-  },
 
-  // Footer
+  signupLink: { marginTop: 14, alignItems: 'center' },
+  signupLinkText: { fontSize: 13, color: '#6b7280', fontWeight: '600' },
+  signupLinkBold: { color: '#2563eb', fontWeight: '800' },
+
   footer: {
     textAlign: 'center',
     color: 'rgba(255,255,255,0.75)',

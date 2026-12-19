@@ -2,7 +2,14 @@
 
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
-const { User, Attendance, Setting, AuditLog } = require('../models');
+const {
+  User,
+  Attendance,
+  Setting,
+  AuditLog,
+  SignupRequest,
+  sequelize,
+} = require('../models');
 
 // ================================================================
 // HELPERS
@@ -138,13 +145,11 @@ exports.create = async (req, res) => {
     const passwordHash = await bcrypt.hash(defaultPassword, 10);
     const employeeCode = await generateEmployeeCode();
 
-    let supervisorName = null;
     if (supervisorId) {
       const sup = await User.findByPk(supervisorId);
       if (!sup || sup.role !== 'supervisor') {
         return res.status(400).json({ success: false, message: 'Invalid supervisor' });
       }
-      supervisorName = sup.name;
     }
 
     const created = await User.create({
@@ -329,5 +334,116 @@ exports.uploadPhoto = async (req, res) => {
   } catch (error) {
     console.error('Error in uploadPhoto:', error);
     res.status(500).json({ success: false, message: 'Failed to upload photo', error: error.message });
+  }
+};
+
+// ================================================================
+// GET /api/employees/pending-requests
+// Access: admin
+// ================================================================
+exports.listPendingRequests = async (req, res) => {
+  try {
+  const rows = await SignupRequest.findAll({
+  where: { status: 'pending' },
+  order: [[sequelize.literal('created_at'), 'ASC']],
+});
+
+    res.status(200).json({
+      success: true,
+      data: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        phone: r.phone,
+        photoUrl: r.photoUrl,
+        status: r.status,
+        createdAt: r.createdAt,
+      })),
+    });
+  } catch (error) {
+    console.error('Error in listPendingRequests:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to load pending requests',
+      error: error.message,
+    });
+  }
+};
+
+// POST /api/employees/pending-requests/:id/approve
+// Marks the request approved. User is created by the Add Employee page.
+// Body: { userId? }
+// POST /api/employees/pending-requests/:id/approve
+// Deletes the signup request after the employee has been created
+// (the User is created by the Add Employee page before this is called).
+// Body: { userId? }  — optional; if present, links audit only.
+exports.approveRequest = async (req, res) => {
+  try {
+    const request = await SignupRequest.findByPk(req.params.id);
+    if (!request) {
+      return res.status(404).json({ success: false, message: 'Request not found' });
+    }
+
+    const { userId } = req.body || {};
+
+    await request.destroy();
+
+    try {
+      await AuditLog.create({
+        adminId: req.user.id,
+        action: 'approve_signup',
+        targetId: null,
+        details: {
+          requestId: request.id,
+          phone: request.phone,
+          name: request.name,
+          createdUserId: userId || null,
+        },
+      });
+    } catch (auditErr) {
+      console.warn('Audit log failed (non-fatal):', auditErr.message);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Request approved and removed',
+    });
+  } catch (error) {
+    console.error('Error in approveRequest:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Approval failed',
+      error: error.message,
+    });
+  }
+};
+
+// ================================================================
+// POST /api/employees/pending-requests/:id/reject
+// Access: admin
+// Body: { note? }
+// ================================================================
+exports.rejectRequest = async (req, res) => {
+  try {
+    const request = await SignupRequest.findByPk(req.params.id);
+    if (!request) {
+      return res.status(404).json({ success: false, message: 'Request not found' });
+    }
+    if (request.status !== 'pending') {
+      return res
+        .status(409)
+        .json({ success: false, message: `Request already ${request.status}` });
+    }
+
+    request.status = 'rejected';
+    await request.save();
+
+    res.status(200).json({ success: true, message: 'Request rejected' });
+  } catch (error) {
+    console.error('Error in rejectRequest:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Reject failed',
+      error: error.message,
+    });
   }
 };

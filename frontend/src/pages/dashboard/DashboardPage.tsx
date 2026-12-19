@@ -54,6 +54,17 @@ export type LoggedInUser = {
 export type Employee = LoggedInUser & { role: 'employee' };
 export type Supervisor = LoggedInUser & { role: 'supervisor' };
 
+// Must match AdminPageKey in AdminDashboard.tsx
+export type AdminPageKey =
+  | 'employees'
+  | 'supervisors'
+  | 'attendance'
+  | 'settings'
+  | 'status-present'
+  | 'status-late'
+  | 'status-absent'
+  | 'status-leave';
+
 type Props = {
   user: LoggedInUser;
   onLogout: () => void;
@@ -69,12 +80,42 @@ export default function DashboardPage({ user, onLogout, navigation }: Props) {
         {user.role === 'admin' && (
           <AdminDashboard
             user={user}
-            onOpenAdminPage={(page) => {
-              if (page === 'employees') navigation?.navigate('AdminEmployees');
-              if (page === 'supervisors') navigation?.navigate('AdminSupervisors');
-              if (page === 'attendance') navigation?.navigate('AdminAttendance');
-              if (page === 'settings') navigation?.navigate('AdminSettings');
+            onOpenAdminPage={(page: AdminPageKey) => {
+              switch (page) {
+                case 'employees':
+                  navigation?.navigate('AdminEmployees');
+                  break;
+                case 'supervisors':
+                  navigation?.navigate('AdminSupervisors');
+                  break;
+                case 'attendance':
+                  navigation?.navigate('AdminAttendance');
+                  break;
+                case 'settings':
+                  navigation?.navigate('AdminSettings');
+                  break;
+                case 'status-present':
+                  navigation?.navigate('AdminStatus', { status: 'Present' });
+                  break;
+                case 'status-late':
+                  navigation?.navigate('AdminStatus', { status: 'Late' });
+                  break;
+                case 'status-absent':
+                  navigation?.navigate('AdminStatus', { status: 'Absent' });
+                  break;
+                case 'status-leave':
+                  navigation?.navigate('AdminStatus', { status: 'On Leave' });
+                  break;
+              }
             }}
+            onApproveSignup={(req) =>
+              navigation?.navigate('AdminAddEmployee', {
+                prefillName: req.name,
+                prefillPhone: req.phone,
+                prefillPhotoUrl: req.photoUrl ?? undefined,
+                signupRequestId: req.id,
+              })
+            }
           />
         )}
 

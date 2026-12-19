@@ -2,7 +2,7 @@
 
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { User, Setting } = require('../models');
+const { User, Setting, SignupRequest } = require('../models');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
@@ -32,7 +32,6 @@ function publicUser(user, setting) {
     department: user.department,
     employeeCode: user.employeeCode,
     supervisorId: user.supervisorId,
-    // NEW: resolved supervisor name (null if unassigned)
     supervisorName: user.supervisor?.name ?? null,
     salesRegion: user.salesRegion,
     assignedCity: user.assignedCity,
@@ -41,7 +40,6 @@ function publicUser(user, setting) {
     assignedRadiusM: user.assignedRadiusM,
     photoUrl: user.photoUrl,
     active: user.active,
-    // NEW: shift info from Setting (so the employee dashboard doesn't need /settings)
     shiftStart: setting?.shiftStart ?? null,
     shiftEnd: setting?.shiftEnd ?? null,
     graceMinutes: setting?.graceMinutes ?? null,
@@ -181,6 +179,79 @@ exports.me = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to fetch user',
+      error: error.message,
+    });
+  }
+};
+
+// ================================================================
+// POST /api/auth/signup-request
+// Public — multipart/form-data: name, phone, profilePicture (file, optional)
+// Creates a pending SignupRequest. Admin approves via
+// POST /api/employees/pending-requests/:id/approve
+// ================================================================
+exports.signupRequest = async (req, res) => {
+  try {
+    console.log('=== SIGNUP REQUEST ===');
+    console.log('content-type:', req.headers['content-type']);
+    console.log('body:', req.body);
+    console.log('file:', req.file);
+    console.log('files:', req.files);
+
+    const { name, phone } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: 'Name is required' });
+    }
+    if (!phone || !phone.trim()) {
+      return res.status(400).json({ success: false, message: 'Phone is required' });
+    }
+
+    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+
+    // Phone already belongs to an existing user?
+    const existingUser = await User.findOne({ where: { phone: trimmedPhone } });
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: 'This phone number is already registered.',
+      });
+    }
+
+    // Pending request for the same phone already exists?
+    const pending = await SignupRequest.findOne({
+      where: { phone: trimmedPhone, status: 'pending' },
+    });
+    if (pending) {
+      return res.status(409).json({
+        success: false,
+        message: 'A sign-up request for this phone number is already pending.',
+      });
+    }
+
+    const photoUrl = req.file ? `/uploads/profiles/${req.file.filename}` : null;
+    console.log('computed photoUrl:', photoUrl);
+
+    const rec = await SignupRequest.create({
+      name: trimmedName,
+      phone: trimmedPhone,
+      photoUrl,
+      status: 'pending',
+    });
+
+    console.log('saved SignupRequest.photoUrl:', rec.photoUrl);
+
+    res.status(201).json({
+      success: true,
+      message: 'Sign-up request submitted. An admin will review it shortly.',
+      data: { id: rec.id },
+    });
+  } catch (error) {
+    console.error('Error in signupRequest:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Could not submit sign-up request',
       error: error.message,
     });
   }

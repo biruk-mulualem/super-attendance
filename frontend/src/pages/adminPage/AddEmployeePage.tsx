@@ -24,11 +24,16 @@ import {
   createEmployee,
   uploadEmployeePhoto,
   setEmployeeLocation,
+  approveSignup,
 } from '../../services/employeeService';
 import { getSettings } from '../../services/settingService';
 
 type Props = {
   user: LoggedInUser;
+  prefillName?: string;
+  prefillPhone?: string;
+  prefillPhotoUrl?: string;
+  signupRequestId?: string;
   onBack: () => void;
   onCreated: () => void;
   onLogout?: () => void;
@@ -39,6 +44,10 @@ type Supervisor = { id: string; name: string; salesRegion?: string };
 
 export default function AddEmployeePage({
   user,
+  prefillName,
+  prefillPhone,
+  prefillPhotoUrl,
+  signupRequestId,
   onBack,
   onCreated,
   onLogout,
@@ -47,9 +56,15 @@ export default function AddEmployeePage({
   const [defaultPassword, setDefaultPassword] = useState<string | null>(null);
   const [defaultRadiusM, setDefaultRadiusM] = useState<number | null>(null);
 
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [name, setName] = useState(prefillName ?? '');
+  const [phone, setPhone] = useState(prefillPhone ?? '');
+  const [photo, setPhoto] = useState<string | null>(
+    prefillPhotoUrl
+      ? prefillPhotoUrl.startsWith('http')
+        ? prefillPhotoUrl
+        : `http://192.168.100.108:3001${prefillPhotoUrl}`
+      : null
+  );
   const [supervisorId, setSupervisorId] = useState<string | undefined>();
   const [supervisorName, setSupervisorName] = useState<string | undefined>();
   const [location, setLocation] = useState<PickedLocation | null>(null);
@@ -188,6 +203,10 @@ export default function AddEmployeePage({
         assignedCity: location?.city,
         assignedLat: location?.latitude,
         assignedLng: location?.longitude,
+        // If approving a signup, pass the already-uploaded photo URL
+        ...(signupRequestId && prefillPhotoUrl
+          ? { photoUrl: prefillPhotoUrl }
+          : {}),
       });
 
       if (!created.ok) {
@@ -207,9 +226,19 @@ export default function AddEmployeePage({
         if (!locRes.ok) console.warn('Location update failed:', locRes.error);
       }
 
-      if (photo) {
+      // Only upload if the admin picked a NEW photo locally
+      // (prefilled photo from signup is already on the server)
+      if (photo && photo !== prefillPhotoUrl && !signupRequestId) {
         const up = await uploadEmployeePhoto(newId, photo);
         if (!up.ok) console.warn('Photo upload failed:', up.error);
+      }
+
+      // Mark the signup request approved and link the new user
+      if (signupRequestId) {
+        const approve = await approveSignup(signupRequestId, newId);
+        if (!approve.ok) {
+          console.warn('Signup request not marked approved:', approve.error);
+        }
       }
 
       Alert.alert('Employee created', `${name.trim()} has been added.`, [
@@ -250,7 +279,9 @@ export default function AddEmployeePage({
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.title}>Add New Sales</Text>
+        <Text style={styles.title}>
+          {signupRequestId ? 'Approve & Add Sales' : 'Add New Sales'}
+        </Text>
 
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -648,7 +679,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
     marginTop: 10,
     marginBottom: 6,
-  }, 
+  },
   mapSearchInput: { flex: 1, fontSize: 13, color: '#111827', padding: 0 },
   mapSearchBtn: {
     backgroundColor: '#2563eb',
@@ -672,6 +703,3 @@ const styles = StyleSheet.create({
   },
   mapCoords: { fontSize: 13, fontWeight: '600', color: '#374151' },
 });
-
-
-// sfsdfsdf

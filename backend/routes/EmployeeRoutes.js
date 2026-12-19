@@ -18,6 +18,49 @@ const { uploadSingleProfile } = require('../middleware/uploadMiddleware');
  */
 router.get('/', authMiddleware('admin'), employeeController.list);
 
+// ============================================================================
+// PENDING SIGN-UP REQUESTS — must be declared BEFORE /:id so that
+// "pending-requests" doesn't get interpreted as an employee id
+// ============================================================================
+
+/**
+ * GET /api/employees/pending-requests
+ * List pending sign-up requests (admin)
+ * Access: admin
+ */
+router.get(
+  '/pending-requests',
+  authMiddleware('admin'),
+  employeeController.listPendingRequests
+);
+
+/**
+ * POST /api/employees/pending-requests/:id/approve
+ * Approve a sign-up request — creates the User with Setting.defaultPassword
+ * Access: admin
+ */
+router.post(
+  '/pending-requests/:id/approve',
+  authMiddleware('admin'),
+  employeeController.approveRequest
+);
+
+/**
+ * POST /api/employees/pending-requests/:id/reject
+ * Reject a sign-up request
+ * Body: { note? }
+ * Access: admin
+ */
+router.post(
+  '/pending-requests/:id/reject',
+  authMiddleware('admin'),
+  employeeController.rejectRequest
+);
+
+// ============================================================================
+// Employee :id routes
+// ============================================================================
+
 /**
  * GET /api/employees/:id
  * Get one employee by id
